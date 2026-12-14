@@ -74,3 +74,11 @@
 - programmer-focused package and PCE object
 - restructured model construction to build N models simultaneously
 - improved logo
+
+## Version 1.0.1
+- default differentiable confidence interval uses jax for derivatives instead of activation function-based analytic derivatives
+- added Conditional Value at Risk (CVaR) option to UQPCEGroup
+- added Sobols option to UQPCEGroup
+- added GaussianMixtureVariable
+- seeded the resampling values
+- restructured the ProbabilityBoxes evaluate_surrogate method to improve speed in the pure epistmic case

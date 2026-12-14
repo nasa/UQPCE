@@ -15,6 +15,8 @@ The following section will discuss what is required for each variable when using
 | **ExponentialVariable** | ``exponential`` | lambda | interval_low *(default = 0)* |
 | **GammaVariable** | ``gamma`` | alpha, theta | interval_low *(default = 0)* |
 | **LognormalVariable** | ``lognormal`` | mean, stdev | interval_low *(default = 0)* |
+| **GaussianMixtureVariable** | ``gaussian_mixture`` | means, stdevs, weights |  |
+
 
 
 | Discrete Class | Distribution | Required Parameters | Optional Parameters |
@@ -26,19 +28,20 @@ The following section will discuss what is required for each variable when using
 | **PoissonVariable** | ``poisson`` | lambda | interval_low *(default = 0)* |
 | **HypergeometricVariable** | ``hypergeometric`` | M, n, N | interval_low *(default = 0)* |
 
+
 &nbsp;
 
 ## Variable Parameters
 | Name | Type | Description |
 | --- | --- | --- |
 |**name** | ``str`` | The name for the physical meaning of the variable *(default = x{number})*|
-|**distribution** | ``str`` | a string value for the chosen distribution; can be any of the types in the above ``Distribution`` column|
-| **type** | ``str`` | This option is for the uncertainty type; the supported options are ``aleatory`` or ``epistemic`` *(default = `aleatory`)*|
+|**distribution** | ``str`` | The string value for the chosen distribution; can be any of the types in the above ``Distribution`` column|
+| **type** | ``str`` | The uncertainty type; the supported options are ``aleatory`` or ``epistemic`` *(default = `aleatory`)*|
 |**pdf** | ``str`` | The [PDF](../theory/symbols-and-defs) for a user-input variable; must follow [SymPy notation](https://docs.sympy.org/latest/tutorials/intro-tutorial/simplification.html)|
-|**mean** | ``float`` | This option is the mean of a NormalVariable and the mean of the natural logarithm for the LognormalVariable|
-|**stdev** | ``float`` | This option is the standard deviation of a NormalVariable and the standard deviation of the natural logarithm for the LognormalVariable|
-|**interval_low** | ``float`` | This option is the lower interval on which the data lies|
-|**interval_high** | ``float`` | This option is the upper interval on which the data lies|
+|**mean** | ``float`` | The mean of a NormalVariable and the mean of the natural logarithm for the LognormalVariable|
+|**stdev** | ``float`` | The standard deviation of a NormalVariable and the standard deviation of the natural logarithm for the LognormalVariable|
+|**interval_low** | ``float`` | The lower interval on which the data lies|
+|**interval_high** | ``float`` | The upper interval on which the data lies|
 |**alpha** | ``float`` | The $\alpha$ parameter of the BetaVariable and the GammaVariable|
 |**beta** | ``float`` | The $\beta$ parameter of the BetaVariable|
 |**theta** | ``float`` | The $\theta$ parameter of the GammaVariable|
@@ -48,6 +51,9 @@ The following section will discuss what is required for each variable when using
 |**M** | ``float`` | The $M$ parameter of the HypergeometricVariable|
 |**n** | ``float`` | The $n$ parameter of the HypergeometricVariable|
 |**N** | ``float`` | The $N$ parameter of the HypergeometricVariable|
+|**means** | ``list[float]`` | The means for all Gaussians in the GaussianMixtureVariable|
+|**stdevs** | ``list[float]`` | The standard deviations for all Gaussians in the GaussianMixtureVariable|
+|**weights** | ``list[float]`` | The weights for all Gaussians in the GaussianMixtureVariable|
 
 
 ```{note}
