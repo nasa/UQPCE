@@ -106,3 +106,4 @@ n2.html
 docs/_autosummary/*# pixi environments
 .pixi/*
 !.pixi/config.toml
+*_out/
