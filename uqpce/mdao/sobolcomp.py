@@ -1,6 +1,7 @@
 """OpenMDAO component for computing Sobol sensitivity indices."""
 import numpy as np
 import openmdao.api as om
+
 from uqpce.pce._helpers import calc_sobols, create_total_sobols
 
 
@@ -84,11 +85,6 @@ class SobolComp(om.ExplicitComponent):
         norm_sq = self.options['norm_sq']
         model_matrix = self.options['model_matrix']
 
-        # Handle complex step: UQPCE functions don't support complex,
-        # but Sobols are real-valued functions of real coefficients
-        if np.iscomplexobj(matrix_coeffs):
-            matrix_coeffs = matrix_coeffs.real
-
         # Compute individual Sobols using existing tested UQPCE function
         sobols = calc_sobols(matrix_coeffs, norm_sq)
         outputs['sobols'] = sobols
@@ -102,7 +98,7 @@ class SobolComp(om.ExplicitComponent):
         total_sobols = create_total_sobols(var_count, model_matrix, sobols_2d)
 
         # Flatten to 1D array for output
-        outputs['total_sobols'] = total_sobols.flatten()
+        outputs['total_sobols'] = total_sobols
 
     def compute_partials(self, inputs, partials):
         """
@@ -135,17 +131,13 @@ class SobolComp(om.ExplicitComponent):
         # Compute variance (denominator of Sobol formula)
         # variance = Σ(coeff[i]² × norm_sq[i]) for i > 0
         # norm_sq is 2D (n_terms, 1), extract scalar values
-        variance = 0.0
-        for i in range(1, n_terms):
-            variance += matrix_coeffs[i]**2 * float(norm_sq[i])
+        variance = np.sum(matrix_coeffs[1:]**2 * norm_sq[1:, 0])
 
         # Compute individual Sobols for derivative calculation
-        sobols = np.zeros(n_sobols)
-        for i in range(1, n_terms):
-            sobols[i-1] = (matrix_coeffs[i]**2 * float(norm_sq[i])) / variance
+        sobols = (matrix_coeffs[1:]**2 * norm_sq[1:, 0]) / variance
 
         # Initialize Jacobian matrix for d(sobols)/d(matrix_coeffs)
-        jac_sobols = np.zeros((n_sobols, n_terms))
+        jac_sobols = np.zeros((n_sobols, n_terms), dtype=matrix_coeffs.dtype)
 
         # Derivatives of individual Sobols
         for i in range(1, n_terms):  # For each Sobol index
@@ -159,13 +151,13 @@ class SobolComp(om.ExplicitComponent):
                     # Derivative with respect to own coefficient
                     # ∂sobol[i]/∂coeff[i] = 2×coeff[i]×norm_sq[i]/variance × (1 - sobol[i])
                     jac_sobols[sobol_idx, j] = (
-                        2.0 * matrix_coeffs[i] * float(norm_sq[i]) / variance * (1.0 - sobols[sobol_idx])
+                        2.0 * matrix_coeffs[i] * norm_sq[i, 0] / variance * (1.0 - sobols[sobol_idx])
                     )
                 else:
                     # Derivative with respect to other coefficients (through variance)
                     # ∂sobol[i]/∂coeff[j] = -2×coeff[j]×norm_sq[j]×sobol[i]/variance
                     jac_sobols[sobol_idx, j] = (
-                        -2.0 * matrix_coeffs[j] * float(norm_sq[j]) * sobols[sobol_idx] / variance
+                        -2.0 * matrix_coeffs[j] * norm_sq[j, 0] * sobols[sobol_idx] / variance
                     )
 
         partials['sobols', 'matrix_coeffs'] = jac_sobols
@@ -175,7 +167,7 @@ class SobolComp(om.ExplicitComponent):
         # ∂total_sobol[var]/∂coeff[j] = Σ ∂sobol[i-1]/∂coeff[j] for relevant i
 
         n_vars = model_matrix.shape[1]
-        jac_total = np.zeros((n_vars, n_terms))
+        jac_total = np.zeros((n_vars, n_terms), dtype=matrix_coeffs.dtype)
 
         for var_idx in range(n_vars):  # For each variable
             for term_idx in range(1, n_terms):  # For each PCE term (excluding intercept)
@@ -185,3 +177,27 @@ class SobolComp(om.ExplicitComponent):
                     jac_total[var_idx, :] += jac_sobols[term_idx-1, :]
 
         partials['total_sobols', 'matrix_coeffs'] = jac_total
+
+
+if __name__ == '__main__':
+
+    import numpy as np
+
+    prob = om.Problem()
+    norm_sq = np.array([[1], [1], [2 / 3]])
+    model_matrix = np.array([
+        [0., 0.],
+        [1., 0.],
+        [0., 2.],
+    ])
+    prob.model.add_subsystem(
+        'comp', SobolComp(norm_sq=norm_sq, model_matrix=model_matrix),
+        promotes_inputs=['matrix_coeffs'], promotes_outputs=['*']
+    )
+
+    prob.setup(force_alloc_complex=True)
+    prob.set_val('matrix_coeffs', np.array([9.24875496, 0.22670994, 2.18217806]))
+
+    prob.run_model()
+    print(prob.get_val('sobols'))
+    prob.check_partials(compact_print=True, method='cs')

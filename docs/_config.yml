@@ -52,3 +52,4 @@ sphinx:
   config:
     html_favicon: favicon.ico
     autosummary_generate: True
+    myst_heading_anchors: 3
