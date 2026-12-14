@@ -615,6 +615,7 @@ class PCE():
             print('Evaluating psi matrix\n')
         self._matrix.evaluate(self._X_stand)
 
+        self.model_matrix = np.copy(self._matrix.model_matrix)
         self.norm_sq = np.copy(self._matrix.norm_sq)
         self.var_basis = np.copy(self._matrix.var_basis_sys_eval)
 
