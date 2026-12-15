@@ -1,36 +1,47 @@
+import sys
 import unittest
 from io import StringIO
-import sys
-import copy
 
-from sympy.utilities.lambdify import lambdify
-from sympy import symbols, Matrix
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import kstest
+from sympy import Matrix, symbols
+from sympy.utilities.lambdify import lambdify
 
 from uqpce.pce._helpers import (
-    switch_backend, user_function, get_str_vars, create_total_sobols,
-    check_directory, evaluate_points_verbose, evaluate_points,
-    calc_difference, calc_mean_err, uniform_hypercube, solve_coeffs,
-    generate_sample_set, unstandardize_set, standardize_set, check_error_trends,
-    check_error_magnitude, calc_sobols
+    calc_difference,
+    calc_mean_err,
+    calc_sobols,
+    check_directory,
+    check_error_magnitude,
+    check_error_trends,
+    create_total_sobols,
+    evaluate_points,
+    evaluate_points_verbose,
+    generate_sample_set,
+    get_str_vars,
+    solve_coeffs,
+    standardize_set,
+    switch_backend,
+    uniform_hypercube,
+    unstandardize_set,
+    user_function,
 )
-
-from uqpce.pce.variables.variable import Variable
 from uqpce.pce.variables.continuous import (
-    UniformVariable, GammaVariable, ExponentialVariable, BetaVariable
+    BetaVariable,
+    ExponentialVariable,
+    GammaVariable,
+    UniformVariable,
 )
-from uqpce.pce.variables.discrete import (
-    UniformVariable as DiscUniformVariable, NegativeBinomialVariable
-)
+from uqpce.pce.variables.discrete import NegativeBinomialVariable
+from uqpce.pce.variables.discrete import UniformVariable as DiscUniformVariable
+from uqpce.pce.variables.variable import Variable
 
 
 class TestHelpers(unittest.TestCase):
 
     def test_switch_backend(self):
         """
-        Test that the backend is set to the new backend. This is a wrapper for 
+        Test that the backend is set to the new backend. This is a wrapper for
         the MatPlotLib option and does not need testing.
         """
         pass
@@ -61,7 +72,7 @@ class TestHelpers(unittest.TestCase):
 
     def test_get_str_vars(self):
         """
-        Testing to ensure that the string representations of the terms are 
+        Testing to ensure that the string representations of the terms are
         correct.
         """
         var_str_act = [
@@ -136,15 +147,15 @@ class TestHelpers(unittest.TestCase):
 
     def test_check_directory(self):
         """
-        Skipping this test for now as to not create and remove directories in 
-        the user's directory. This has been tested to work in the verification 
+        Skipping this test for now as to not create and remove directories in
+        the user's directory. This has been tested to work in the verification
         cases.
         """
         pass
 
     def test_evaluate_points_verbose(self):
         """
-        Testing evaluate_points_verbose to ensure that points are evaluated 
+        Testing evaluate_points_verbose to ensure that points are evaluated
         correctly.
         """
         low = -1
@@ -212,7 +223,7 @@ class TestHelpers(unittest.TestCase):
 
     def test_evaluate_points(self):
         """
-        Testing evaluate_points to ensure that points are evaluated 
+        Testing evaluate_points to ensure that points are evaluated
         correctly.
         """
         low = -1
@@ -296,7 +307,7 @@ class TestHelpers(unittest.TestCase):
 
     def test_uniform_hypercube(self):
         """
-        Testing uniform_hypercube to ensure points are from a standard uniform 
+        Testing uniform_hypercube to ensure points are from a standard uniform
         distribution and the points are spaced as they should be.
         """
         low = 0
@@ -324,17 +335,17 @@ class TestHelpers(unittest.TestCase):
 
     def test_solve_coeffs(self):
         """
-        Applied Statistics and Probability for Engineers 3rd Ed. online (2003), 
+        Applied Statistics and Probability for Engineers 3rd Ed. online (2003),
         (section 12-1.2)
         Douglas C. Montgomery & George C. Runger
         """
         tol = 1e-5
-
-        responses = np.array(
+        responses_1D = np.array(
             [9.95, 24.45, 31.75, 35.0, 25.02, 16.86, 14.38, 9.6, 24.35, 27.5,
              17.08, 37.0, 41.95, 11.66, 21.65, 17.89, 69.0, 10.3, 34.93, 46.59,
              44.88, 54.12, 56.63, 22.13, 21.15]
         )
+        responses_2D = np.vstack([responses_1D, responses_1D]).T
 
         var_basis = np.array([
             [1, 2, 50],
@@ -363,13 +374,36 @@ class TestHelpers(unittest.TestCase):
             [1, 6, 100],
             [1, 5, 400]
         ])
-
         coeffs_act = np.array([2.26379, 2.74427, 0.01253])
-        coeffs_calc = solve_coeffs(var_basis, responses)
 
+        # ----------------------- Test 1D response case ------------------------
+        coeffs_calc = solve_coeffs(var_basis, responses_1D)
         self.assertTrue(
             (np.abs(coeffs_calc - coeffs_act) < tol).all(),
-            msg='statistics function solve_coeffs is not correct'
+            msg='Statistics function solve_coeffs is not correct for the 1D case'
+        )
+
+        # ----------------------- Test 2D response case ------------------------
+        coeffs_calc_2D = solve_coeffs(var_basis, responses_2D)
+        self.assertTrue(
+            (np.abs(coeffs_calc_2D - np.vstack([coeffs_act,coeffs_act]).T) < tol).all(),
+            msg='Statistics function solve_coeffs is not correct for the 2D case'
+        )
+
+        # --------------------- Test 1D zero response case ---------------------
+        coeffs_calc_1D_zeros = solve_coeffs(var_basis, np.zeros(responses_1D.shape))
+        self.assertTrue(
+            np.equal(coeffs_calc_1D_zeros, np.zeros([3])).all(),
+            msg='Statistics function solve_coeffs is not correct for the 1D '
+            'zero-response case'
+        )
+
+        # --------------------- Test 2D zero response case ---------------------
+        coeffs_calc_2D_zeros = solve_coeffs(var_basis, np.zeros(responses_2D.shape))
+        self.assertTrue(
+            np.equal(coeffs_calc_2D_zeros, np.zeros([3, 2])).all(),
+            msg='Statistics function solve_coeffs is not correct for the 2D '
+            'zero-response case'
         )
 
     def test_generate_sample_set(self):
@@ -473,7 +507,7 @@ class TestHelpers(unittest.TestCase):
 
     def test_check_error_trends(self):
         """
-        Testing check_error_trends to ensure most trends in error will be 
+        Testing check_error_trends to ensure most trends in error will be
         output by this function.
         """
         order = 3
@@ -516,7 +550,7 @@ class TestHelpers(unittest.TestCase):
 
     def test_check_error_magnitude(self):
         """
-        Testing check_error_magnitude to ensure that error with large outliers 
+        Testing check_error_magnitude to ensure that error with large outliers
         will be flagged.
         """
         error = np.array([0.01, 0.2, -0.015, 0.1, -0.0005, -0.002, 0.03, 4])
@@ -537,16 +571,16 @@ class TestHelpers(unittest.TestCase):
 
     def test__warn(self):
         """
-        Skipping this test for now as to not raise false warnings in unittest. 
+        Skipping this test for now as to not raise false warnings in unittest.
         """
         pass
 
     def test_calc_sobols(self):
         """
-        Test case created from three normal variables using equation 
+        Test case created from three normal variables using equation
         x0 + x1 + x2 + 0.5*x0**2 + 0.5*x2**2 .
-        
-        This ensures that Sobols 0 and 2 and Sobols 3 and 8 are the same and 
+
+        This ensures that Sobols 0 and 2 and Sobols 3 and 8 are the same and
         that Sobol 1 is smaller than 0 and 2 since some of the higher order will
         be captured by the lower order.
         """

@@ -1,0 +1,26 @@
+Variable 0:
+  distribution: uniform
+  interval_low: 4
+  interval_high: 7
+  type: epistemic
+Variable 1:
+  distribution: uniform
+  interval_low: 1.5
+  interval_high: 2.5
+  type: epistemic
+Variable 2:
+  distribution: uniform
+  interval_low: -1.0
+  interval_high: -0.5
+  type: epistemic
+
+Settings:
+    order: 2
+    epist_samp_size: 25000
+    version: true
+    verbose: true
+    plot: true
+    plot_stand: true
+    model_conf_int: true
+    stats: true
+    verify: true

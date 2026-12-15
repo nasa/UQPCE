@@ -3,13 +3,15 @@ import unittest
 import numpy as np
 from sympy import Matrix, symbols
 
-from uqpce.pce.pbox import ProbabilityBoxes
-from uqpce.pce.enums import UncertaintyType
 from uqpce.pce._helpers import solve_coeffs
-
+from uqpce.pce.enums import UncertaintyType
+from uqpce.pce.pbox import ProbabilityBoxes
 from uqpce.pce.variables.continuous import (
-    UniformVariable, NormalVariable, BetaVariable, ExponentialVariable,
-    GammaVariable
+    BetaVariable,
+    ExponentialVariable,
+    GammaVariable,
+    NormalVariable,
+    UniformVariable,
 )
 
 
@@ -463,10 +465,10 @@ class TestProbabilityBox(unittest.TestCase):
 
     def test_calc_mean_conf_int(self):
         """
-        Applied Statistics and Probability for Engineers 4th Ed. (2007), 
+        Applied Statistics and Probability for Engineers 4th Ed. (2007),
         (pg. 13, 440, 467) Douglas C. Montgomery & George C. Runger
 
-        Adapted to work for the format required by the ProbabilityBoxes method 
+        Adapted to work for the format required by the ProbabilityBoxes method
         calc_mean_conf_int.
         """
         signif = 0.05
@@ -533,7 +535,7 @@ class TestProbabilityBox(unittest.TestCase):
 
     def test_generate(self):
         """
-        Tested against well-tested test case that uses the 5 common continuous 
+        Tested against well-tested test case that uses the 5 common continuous
         variables.
         """
         true_conf_int_low = 5.6
@@ -556,7 +558,7 @@ class TestProbabilityBox(unittest.TestCase):
 
     def test_evaluate_surrogate(self):
         """
-        Tested against well-tested test case that uses the 5 common continuous 
+        Tested against well-tested test case that uses the 5 common continuous
         variables.
         """
         self.assertTrue(
@@ -566,7 +568,7 @@ class TestProbabilityBox(unittest.TestCase):
 
     def test_count_epistemic(self):
         """
-        Tested against well-tested test case that uses the 5 common continuous 
+        Tested against well-tested test case that uses the 5 common continuous
         variables.
         """
         true_epist_var_count = 1
@@ -578,7 +580,7 @@ class TestProbabilityBox(unittest.TestCase):
 
     def test_generate_aleatory_samples(self):
         """
-        Tested against well-tested test case that uses the 5 common continuous 
+        Tested against well-tested test case that uses the 5 common continuous
         variables.
         """
         unique_samp_count = np.sum(np.unique(self.pbox.epist_resample, axis=0, return_counts=True)[1], axis=0)
@@ -590,7 +592,7 @@ class TestProbabilityBox(unittest.TestCase):
 
     def test_generate_epistemic_samples(self):
         """
-        Tested against well-tested test case that uses the 5 common continuous 
+        Tested against well-tested test case that uses the 5 common continuous
         variables.
         """
         unique_samp_count = np.sum(np.unique(self.pbox.aleat_resample, axis=0, return_counts=True)[1], axis=0)
