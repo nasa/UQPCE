@@ -3,9 +3,9 @@ import openmdao.api as om
 
 from uqpce.mdao.cdf.cdfcomp import CDFComp
 from uqpce.mdao.cdf.cdfgroup import CDFGroup
+from uqpce.mdao.coeffcomp import CoefficientsComp
 from uqpce.mdao.cvar.cvarcomp import CVaRComp
 from uqpce.mdao.cvar.cvargroup import CVaRGroup
-from uqpce.mdao.coeffcomp import CoefficientsComp
 from uqpce.mdao.meanplusvarcomp import MeanPlusVarComp
 from uqpce.mdao.resamplecomp import ResampleComp
 from uqpce.mdao.sobolcomp import SobolComp
@@ -72,14 +72,21 @@ class UQPCEGroup(om.Group):
             desc='A flag for if the former complex-safe tanh method for '
             'calculating the confidence interval should be used.'
         )
-        self.options.declare('tanh_omega', types=(float, int), default=1e-6)
+        self.options.declare(
+            'tanh_omega', types=(float, int), default=1e-6,
+            desc='Required when `use_tanh_ci=True`. The parameter defining '
+            'transition steepness for the tanh-based confidence interval '
+            'calculation.'
+        )
         self.options.declare(
             'sample_ref0', types=(int, float), default=0,
-            desc='Reference scale for 0 of the sample data'
+            desc='Used when `use_tanh_ci=True`. Reference scale for 0 of the '
+            'sample data.'
         )
         self.options.declare(
             'sample_ref', types=(int, float), default=1,
-            desc='Reference scale for 1 of the sample data'
+            desc='Used when `use_tanh_ci=True`. Reference scale for 1 of the '
+            'sample data.'
         )
         self.options.declare(
             'compute_cvar', types=bool, default=False,
@@ -272,19 +279,21 @@ class MultiUQPCEGroup(UQPCEGroup):
             'uncert_list', allow_none=False,
             desc='The string names of the uncertain outputs for the user\'s problem.'
         )
-        self.options.declare('tanh_omega', types=(list, float, int), default=1e-6)
+        self.options.declare(
+            'tanh_omega', types=(list, float, int), default=1e-6,
+            desc='Required when `use_tanh_ci=True`. The parameter defining '
+            'transition steepness for the tanh-based confidence interval '
+            'calculation.'
+        )
         self.options.declare(
             'sample_ref0', types=(list, int, float), default=0,
-            desc='Reference scale for 0 of the sample data'
+            desc='Used when `use_tanh_ci=True`. Reference scale for 0 of the '
+            'sample data.'
         )
         self.options.declare(
             'sample_ref', types=(list, int, float), default=1,
-            desc='Reference scale for 1 of the sample data'
-        )
-        self.options.declare(
-            'use_tanh_ci', types=bool, default=False,
-            desc='A flag for if the former complex-safe tanh method for '
-            'calculating the confidence interval should be used.'
+            desc='Used when `use_tanh_ci=True`. Reference scale for 1 of the '
+            'sample data.'
         )
 
     def _update_tanh_option(self, option, iter_cnt):
@@ -318,6 +327,7 @@ class MultiUQPCEGroup(UQPCEGroup):
         aleat_cnt = self.options['aleatory_cnt']
         tail = self.options['tail']
         compute_sobols = self.options['compute_sobols']
+        model_matrix = self.options['model_matrix']
         use_tanh_ci = self.options['use_tanh_ci']
         compute_cvar = self.options['compute_cvar']
 
@@ -360,7 +370,8 @@ class MultiUQPCEGroup(UQPCEGroup):
                     aleatory_cnt=aleat_cnt, epistemic_cnt=epist_cnt,
                     compute_sobols=compute_sobols, sample_ref0=sample_ref0[cnt],
                     sample_ref=sample_ref[cnt], tanh_omega=tanh_omega[cnt],
-                    use_tanh_ci=use_tanh_ci, compute_cvar=compute_cvar
+                    use_tanh_ci=use_tanh_ci, compute_cvar=compute_cvar,
+                    model_matrix=model_matrix
                 ),
                 promotes_inputs=[('responses', resp)], promotes_outputs=outputs
             )
@@ -377,6 +388,7 @@ if __name__ == '__main__':
     sig = 0.05
 
     norm_sq = np.array([[1], [1], [1 / 3]])
+    model_matrix = np.array([[0, 0], [1, 0], [0, 1]])
     var_basis = np.array([
         [1, -1.690e+00,  9.67e-01],
         [1,  2.646e-01, -5.55e-01],
@@ -404,7 +416,8 @@ if __name__ == '__main__':
         MultiUQPCEGroup(
             uncert_list=outputs, var_basis=var_basis, significance=sig,
             resampled_var_basis=resampled_var_basis, tail='both', norm_sq=norm_sq,
-            aleatory_cnt=aleat_cnt, epistemic_cnt=epist_cnt, use_tanh_ci=False
+            aleatory_cnt=aleat_cnt, epistemic_cnt=epist_cnt, use_tanh_ci=False,
+            compute_sobols=True, model_matrix=model_matrix
         ),
         promotes_inputs=['*'], promotes_outputs=['*']
     )

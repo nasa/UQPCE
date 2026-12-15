@@ -13,6 +13,7 @@ parts:
     sections:
       - file: user-guide/running-uqpce
       - file: user-guide/openmdao-example
+      - file: user-guide/uqpce_group-sobols.ipynb
       - file: user-guide/multiphase_projectile_example
   - file: user-guide/variables
   - file: user-guide/inputs
@@ -50,6 +51,7 @@ parts:
       - file: reference/continuous/gamma
       - file: reference/continuous/exponential
       - file: reference/continuous/lognormal
+      - file: reference/continuous/gaussian-mixture
       - file: reference/continuous/user-input
       - file: reference/continuous/epistemic
     - file: reference/discrete-variables

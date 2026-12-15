@@ -1,6 +1,6 @@
+import jax.numpy as jnp
 import numpy as np
 import openmdao.api as om
-import jax.numpy as jnp
 
 from uqpce.mdao.cdf.cdfresidcomp import CDFResidComp
 
@@ -13,7 +13,11 @@ class CDFGroup(om.Group):
             'alpha', types=float, default=0.05,
             desc='Single-sided upper confidence interval of (1-alpha)'
         )
-        self.options.declare('tanh_omega', types=float, default=1e-6)
+        self.options.declare(
+            'tanh_omega', types=float, default=1e-6,
+            desc='The parameter defining transition steepness for the '
+            'tanh-based confidence interval calculation.'
+        )
         self.options.declare(
             'tail', values=['lower', 'upper'], allow_none=False
         )

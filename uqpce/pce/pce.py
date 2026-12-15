@@ -69,7 +69,7 @@ from uqpce.pce.variables.variable import Variable
 
 class PCE():
     """
-    The Polynomial Chaos Exapansion (PCE) model class. This class is intended to
+    The Polynomial Chaos Expansion (PCE) model class. This class is intended to
     be an interface for programmers.
 
     Parameters
@@ -276,7 +276,7 @@ class PCE():
 
         distribution = kwargs.pop('distribution')
 
-        # For backwards compatability
+        # For backwards compatibility
         type_exists = 'type' in kwargs
         if type_exists:
             unc_type = UncertaintyType[kwargs.pop('type').upper()]
@@ -615,6 +615,7 @@ class PCE():
             print('Evaluating psi matrix\n')
         self._matrix.evaluate(self._X_stand)
 
+        self.model_matrix = np.copy(self._matrix.model_matrix)
         self.norm_sq = np.copy(self._matrix.norm_sq)
         self.var_basis = np.copy(self._matrix.var_basis_sys_eval)
 

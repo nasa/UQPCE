@@ -6,7 +6,7 @@ If you are using UQPCE please [CITE](#citation) us!
 
 ## Documentation
 
-Documentation for the most recent verison of UQPCE can be found [here](https://nasa.github.io/UQPCE/intro.html).
+Documentation for the most recent version of UQPCE can be found [here](https://nasa.github.io/UQPCE/intro.html).
 
 ## Installation
 
@@ -17,7 +17,7 @@ Run the unittests using `python -m unittest discover uqpce`
 ## Citation
 If you use UQPCE in your research, please cite:
 
-Ben D. Phillips, Joanna Schmidt, Robert D. Falck, Eliot D. Aretskin-Hariton (2025). [End-to-End Uncertainty Quantification with Analytical Derivatives for Design Under Uncertainty](https://arc.aiaa.org/doi/10.2514/1.C037976). *Journal of Aircraft, Volume 62, Number6*. [https://doi.org/10.2514/6.2024-4219](https://doi.org/10.2514/1.C037976)
+Ben D. Phillips, Joanna Schmidt, Robert D. Falck, Eliot D. Aretskin-Hariton (2025). [End-to-End Uncertainty Quantification with Analytical Derivatives for Design Under Uncertainty](https://arc.aiaa.org/doi/10.2514/1.C037976). *Journal of Aircraft, Volume 62, Number 6*. [https://doi.org/10.2514/1.C037976](https://doi.org/10.2514/1.C037976)
 
 <details>
 <summary>BibTeX</summary>
