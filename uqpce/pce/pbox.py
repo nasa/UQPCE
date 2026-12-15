@@ -5,7 +5,8 @@ from sympy import symbols
 from sympy.utilities.lambdify import lambdify
 
 try:
-    from mpi4py.MPI import DOUBLE as MPI_DOUBLE, COMM_WORLD as MPI_COMM_WORLD
+    from mpi4py.MPI import COMM_WORLD as MPI_COMM_WORLD
+    from mpi4py.MPI import DOUBLE as MPI_DOUBLE
     comm = MPI_COMM_WORLD
     rank = comm.rank
     size = comm.size
@@ -16,8 +17,8 @@ except:
     size = 1
     is_manager = True
 
-from uqpce.pce.enums import UncertaintyType
 from uqpce.pce._helpers import evaluate_points, evaluate_points_verbose, warn
+from uqpce.pce.enums import UncertaintyType
 from uqpce.pce.stats.statistics import calc_mean_conf_int
 from uqpce.pce.variables.continuous import ContinuousVariable
 
@@ -30,20 +31,20 @@ class ProbabilityBoxes:
             track_conv_off- if convergence tracking is off
             epist_samps- the number of epistemic samples
             aleat_samps- the number of aleatory samples
-            aleat_sub_size- the number of aleatory samples for a sub iteration 
+            aleat_sub_size- the number of aleatory samples for a sub iteration
             when convergence tracking is used
-            epist_sub_size- the number of epistemic samples for a sub iteration 
+            epist_sub_size- the number of epistemic samples for a sub iteration
             when convergence tracking is used
-    
-    The probability box (pbox) plots that show the confidence interval from 
+
+    The probability box (pbox) plots that show the confidence interval from
     the data.
     """
     __slots__ = (
         'var_list_symb', 'var_list', 'var_count',
-        'epist_var_count', 'aleat_var_count', 'input', 'verbose', 'plot', 
-        'track_conv_off', 'epist_samps', 'aleat_samps', 'total_samps', 
-        'eval_resps', 'matrix_coeffs', 'var_basis_resamp', 'aleat_sub_size', 
-        'epist_sub_size', 'mean_uncert', 'rank', 'size', 'aleat_resample', 
+        'epist_var_count', 'aleat_var_count', 'input', 'verbose', 'plot',
+        'track_conv_off', 'epist_samps', 'aleat_samps', 'total_samps',
+        'eval_resps', 'matrix_coeffs', 'var_basis_resamp', 'aleat_sub_size',
+        'epist_sub_size', 'mean_uncert', 'rank', 'size', 'aleat_resample',
         'epist_resample', 'aleat_list_symb', 'epist_list_symb'
     )
 
@@ -102,7 +103,7 @@ class ProbabilityBoxes:
                 self.epist_list_symb.append(self.var_list_symb[i])
             else:
                 self.aleat_list_symb.append(self.var_list_symb[i])
-    
+
         self.aleat_var_count = len(self.var_list) - self.epist_var_count
 
     def _generate_aleatory_samples(self):
@@ -113,7 +114,7 @@ class ProbabilityBoxes:
             # Still create the attribute with 0 columns for consistency
             self.aleat_resample = np.zeros([self.aleat_samps, 0])
             return
-        
+
         if self.rank == 0 and self.verbose:
             print('Generating aleatory resampling values\n')
 
@@ -132,12 +133,12 @@ class ProbabilityBoxes:
 
     def _generate_epistemic_samples(self):
         """
-        Determines the number of samples needed and generates the resample 
+        Determines the number of samples needed and generates the resample
         values for epistemic variables.
         """
         if self.epist_var_count == 0:
             return
-        
+
         if self.rank == 0 and self.verbose:
             print('Generating epistemic resampling values\n')
 
@@ -146,7 +147,7 @@ class ProbabilityBoxes:
 
         for i in range(self.var_count):
             curr_var = self.var_list[i]
-            
+
             if curr_var.type is UncertaintyType.EPISTEMIC:
                 self.epist_resample[:,i-decr] = curr_var.resample(
                     self.epist_samps
@@ -171,6 +172,7 @@ class ProbabilityBoxes:
         """
         mod_cnt = matrix_coeffs.shape[1]
         coeff_cnt = len(matrix_coeffs)
+        self.matrix_coeffs = matrix_coeffs
 
         out_msg = [''] * mod_cnt
         converged = False
@@ -185,91 +187,58 @@ class ProbabilityBoxes:
         cils = np.zeros([3, mod_cnt])
         cihs = np.zeros([3, mod_cnt])
 
-        if 'complex' in kwargs.keys() and kwargs['complex']:
-            self.var_basis_resamp = (
-                np.ones([self.total_samps, coeff_cnt], dtype=complex) * np.inf
-            )
-            self.eval_resps = (
-                np.ones([self.total_samps, mod_cnt], dtype=complex) * np.inf
-            )
-        else:
-            self.var_basis_resamp = (
-                np.ones([self.total_samps, coeff_cnt]) * np.inf
-            )
-            self.eval_resps = (
-                np.ones([self.total_samps, mod_cnt]) * np.inf
-            )
+        aleat_cols = [i for i, v in enumerate(self.var_list)
+                      if v.type is UncertaintyType.ALEATORY]
+        epist_cols = [i for i, v in enumerate(self.var_list)
+                      if v.type is UncertaintyType.EPISTEMIC]
 
-        #--------------------------   create pbox curve(s)    --------------------------
-        for ep in range(self.epist_samps):  # number of pbox curves to make
-            beg_var_idx = ep * self.aleat_samps
-            end_var_idx = (ep+1) * self.aleat_samps
+        dtype = complex if kwargs.get('complex', False) else float
 
-            new_eq = var_basis_vect_symb.subs(
-                {self.epist_list_symb[e]:self.epist_resample[ep,e] for e in 
-                range(self.epist_var_count)}
-            )
-            var_basis_vect_func = lambdify(
-                (self.aleat_list_symb,), new_eq, modules='numpy'
-            )
+        self.var_basis_resamp = np.empty([self.total_samps, coeff_cnt], dtype=dtype)
+        self.eval_resps = np.empty([self.total_samps, mod_cnt], dtype=dtype)
 
-            self.var_basis_resamp[beg_var_idx:end_var_idx, :] = evaluate_points(
-                var_basis_vect_func, self.aleat_resample
-            )
+        var_basis_vect_func = lambdify(
+            (self.var_list_symb,), var_basis_vect_symb, modules='numpy'
+        )
 
-            self.eval_resps[beg_var_idx:end_var_idx, :] = np.matmul(
-                self.var_basis_resamp[beg_var_idx:end_var_idx, :],
-                matrix_coeffs
-            )
+        full_samps = np.empty([self.total_samps, self.var_count])
+        if self.aleat_var_count > 0:
+            full_samps[:, aleat_cols] = np.concatenate([self.aleat_resample] * self.epist_samps, axis=0)
+        if self.epist_var_count > 0:
+            full_samps[:, epist_cols] = np.repeat(self.epist_resample, self.aleat_samps, axis=0)
+
+        #----------------------   create pbox curve(s)    ----------------------
+        self.var_basis_resamp = evaluate_points(var_basis_vect_func, full_samps)
+        self.eval_resps = np.matmul(self.var_basis_resamp, matrix_coeffs)
 
         if not self.track_conv_off:
             if self.epist_samps == 1:
                 cnt = self.aleat_sub_size
-                cils[0,:] = np.quantile(
-                    self.eval_resps[:-2*cnt], low_bnd, axis=0
-                ).reshape(1,-1)
-                cils[1,:] = np.quantile(
-                    self.eval_resps[:-cnt], low_bnd, axis=0
-                ).reshape(1,-1)
-                cils[2,:] = np.quantile(
-                    self.eval_resps, low_bnd, axis=0
-                ).reshape(1,-1)
-
-                cihs[0,:] = np.quantile(
-                    self.eval_resps[:-2*cnt], high_bnd, axis=0
-                ).reshape(1,-1)
-                cihs[1,:] = np.quantile(
-                    self.eval_resps[:-cnt], high_bnd, axis=0
-                ).reshape(1,-1)
-                cihs[2,:] = np.quantile(
-                    self.eval_resps, high_bnd, axis=0
-                ).reshape(1,-1)
+                cils[0,:], cihs[0,:] = np.quantile(
+                    self.eval_resps[:-2*cnt], [low_bnd, high_bnd], axis=0
+                )
+                cils[1,:], cihs[1,:] = np.quantile(
+                    self.eval_resps[:-cnt], [low_bnd, high_bnd], axis=0
+                )
+                cils[2,:], cihs[2,:] = np.quantile(
+                    self.eval_resps, [low_bnd, high_bnd], axis=0
+                )
 
             else:
                 cnt = self.epist_sub_size
-                cils[0,:] = np.quantile(
-                    self.eval_resps[:-2*cnt,:], low_bnd, axis=0
-                ).reshape(1,-1)
-                cils[1,:] = np.quantile(
-                    self.eval_resps[:-cnt], low_bnd, axis=0
-                ).reshape(1,-1)
-                cils[2,:] = np.quantile(
-                    self.eval_resps, low_bnd, axis=0
-                ).reshape(1,-1)
-                
-                cihs[0,:] = np.quantile(
-                    self.eval_resps[:-2*cnt,:], high_bnd, axis=0
-                ).reshape(1,-1)
-                cihs[1,:] = np.quantile(
-                    self.eval_resps[:-cnt], high_bnd, axis=0
-                ).reshape(1,-1)
-                cihs[2,:] = np.quantile(
-                    self.eval_resps, high_bnd, axis=0
-                ).reshape(1,-1)
+                cils[0,:], cihs[0,:] = np.quantile(
+                    self.eval_resps[:-2*cnt,:], [low_bnd, high_bnd], axis=0
+                )
+                cils[1,:], cihs[1,:] = np.quantile(
+                    self.eval_resps[:-cnt], [low_bnd, high_bnd], axis=0
+                )
+                cils[2,:], cihs[2,:] = np.quantile(
+                    self.eval_resps, [low_bnd, high_bnd], axis=0
+                )
 
         if not self.track_conv_off:
             converged = (
-                (np.abs(np.diff(cils, axis=0)) < thresh).all(axis=0) 
+                (np.abs(np.diff(cils, axis=0)) < thresh).all(axis=0)
                 * (np.abs(np.diff(cihs, axis=0)) < thresh).all(axis=0)
             )
             for i in range(mod_cnt):
@@ -286,7 +255,7 @@ class ProbabilityBoxes:
         Inputs: eval_resps- the evaluated responses from the pbox curves
                 sig- the significance
                 graph_dir- the name of the graph directory
-        
+
         Generates the pbox plots from the eval_resps.
         """
         model_cnt = eval_resps.shape[1]
@@ -297,32 +266,46 @@ class ProbabilityBoxes:
         else:
             conf_int_low = np.ones([self.epist_samps, model_cnt]) * np.inf
             conf_int_high = np.ones([self.epist_samps, model_cnt]) * -np.inf
-        
+
         qs = [sig/2, 1-sig/2]
 
-        for i in range(self.epist_samps):
+        if self.aleat_samps > 1:  # Pure aleatory and mixed uncertainty
 
-            try:
-                eval_part = (
-                    eval_resps[i * self.aleat_samps:(i + 1) * self.aleat_samps]
-                )
+            for i in range(self.epist_samps):
+                try:
+                    eval_part = (
+                        eval_resps[i * self.aleat_samps:(i + 1) * self.aleat_samps]
+                    )
 
-                # Only keep finite part; unevaluated part is left as infinite
-                data = eval_part[(eval_part[:,0] != np.inf)]
+                    # Only keep finite part; unevaluated part is left as infinite
+                    data = eval_part[(eval_part[:,0] != np.inf)]
 
-                if self.plot:
-                    ys = np.linspace(0,1,len(data))
-                    for p in range(model_cnt):
-                        plt.figure(p)
-                        plt.plot(np.sort(data[:,p]), ys, '-')
+                    if self.plot:
+                        ys = np.linspace(0,1,len(data))
+                        for p in range(model_cnt):
+                            plt.figure(p)
+                            plt.plot(np.sort(data[:,p]), ys, '-')
 
-                conf_int_low[i,:], conf_int_high[i,:] = np.quantile(data, qs, axis=0)
+                    conf_int_low[i,:], conf_int_high[i,:] = np.quantile(data, qs, axis=0)
 
-            except:
-                pass
+                except:
+                    pass
 
-        conf_int_low = np.min(conf_int_low, axis=0)
-        conf_int_high = np.max(conf_int_high, axis=0)
+            conf_int_low = np.min(conf_int_low, axis=0)
+            conf_int_high = np.max(conf_int_high, axis=0)
+
+        else:
+            conf_int_low = np.array(eval_resps.min(axis=0))
+            conf_int_high = np.array(eval_resps.max(axis=0))
+
+            x = np.linspace(0.0, 1.0, self.epist_samps)
+            cycle_colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+            colors = [cycle_colors[i % len(cycle_colors)] for i in range(len(x))]
+
+            if self.plot:
+                for p in range(model_cnt):
+                    plt.figure(p)
+                    plt.vlines(eval_resps, 0, 1, colors)
 
         if self.verbose and self.plot:
             print('Generating p-box plot\n')
@@ -343,8 +326,8 @@ class ProbabilityBoxes:
         Inputs: var_basis_sys_eval- the evaluated variable basis
                 responses- the matrix of responses
                 signif- the level of significance of the model
-        
-        Calculates the confidence interval for each point in the 
+
+        Calculates the confidence interval for each point in the
         ProbabilityBoxes.
         """
 
