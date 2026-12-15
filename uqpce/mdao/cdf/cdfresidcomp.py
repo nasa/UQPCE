@@ -1,7 +1,7 @@
+import jax.numpy as jnp
 import numpy as np
 import openmdao.api as om
 from openmdao.jax_funcs import act_tanh
-import jax.numpy as jnp
 
 
 class CDFResidComp(om.JaxExplicitComponent):
@@ -46,6 +46,12 @@ class CDFResidComp(om.JaxExplicitComponent):
         self.add_input('f_ci', shape=(epist_cnt,))
 
         self.add_output('ci_resid', shape=(epist_cnt,))
+
+        epist = np.linspace(0, epist_cnt-1, num=epist_cnt)
+        aleat = np.linspace(0,aleat_cnt*epist_cnt-1, aleat_cnt*epist_cnt)
+
+        self.declare_partials(of='ci_resid', wrt='f_ci', rows=epist, cols=epist)
+        self.declare_partials(of='ci_resid', wrt='samples', rows=np.repeat(epist, aleat_cnt), cols=aleat)
 
         self._sig = (1-alpha/2) if self.options['tail'] == 'upper' else alpha/2
 
