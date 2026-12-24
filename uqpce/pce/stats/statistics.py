@@ -84,14 +84,30 @@ def calc_PRESS_res(var_basis, responses):
             responses- the responses
 
     Calculate the PRESS residual for a given model.
+    Uses the exact hat-matrix identity e_i / (1 - h_ii) via QR decomposition
+    when the design matrix is well-conditioned, falling back to direct
+    leave-one-out refits if any leverage h_ii is numerically close to 1.
     """
-    act_model_size = var_basis.shape[0]
+    act_model_size, term_count = var_basis.shape
     responses = np.atleast_2d(responses)
 
     if responses.shape[0] != act_model_size:
         responses = responses.T
 
     unq_resp_cnt = responses.shape[1]
+
+    if act_model_size > term_count:
+        q, _ = np.linalg.qr(var_basis, mode='reduced')
+        diag_h = np.sum(q ** 2, axis=1)
+        denom = 1.0 - diag_h
+        if np.all(denom > 1e-12):
+            matrix_coeffs = solve_coeffs(var_basis, responses)
+            matrix_coeffs = np.atleast_2d(matrix_coeffs)
+            if matrix_coeffs.shape[0] != term_count:
+                matrix_coeffs = matrix_coeffs.T
+            residuals = responses - np.matmul(var_basis, matrix_coeffs)
+            return np.sum((residuals / denom[:, None]) ** 2, axis=0)
+
     press_res = np.zeros(unq_resp_cnt)
 
     for mod in range(unq_resp_cnt):
@@ -445,13 +461,8 @@ def calc_error_sum_of_sq(var_basis, matrix_coeffs, responses):
         matrix_coeffs = matrix_coeffs.T
 
     unq_resp_cnt = responses.shape[1]
-    err_sum_sq = np.zeros(unq_resp_cnt)
-
-    for i in range(unq_resp_cnt):
-        resp_mat = np.matmul(responses[:, i].T, responses[:, i])
-        coeff_dot_basis = np.matmul(matrix_coeffs[:, i].T, var_basis.T)
-
-        err_sum_sq[i] = resp_mat - np.matmul(coeff_dot_basis, responses[:, i])
+    residuals = responses - np.matmul(var_basis, matrix_coeffs)
+    err_sum_sq = np.sum(residuals ** 2, axis=0)
 
     return err_sum_sq
 

@@ -844,6 +844,37 @@ class TestStatistics(unittest.TestCase):
             msg='calc_min_responses is not working correctly.'
         )
 
+    def test_calc_error_sum_of_sq_large_offset(self):
+        """Regression test: avoid catastrophic cancellation for large offsets."""
+        rng = np.random.default_rng(0)
+        var_basis = np.column_stack([np.ones(50), rng.normal(size=(50, 3))])
+        responses = 1e8 + rng.normal(scale=0.1, size=50)
+        matrix_coeffs = solve_coeffs(var_basis, responses)
+
+        sse_calc = calc_error_sum_of_sq(var_basis, matrix_coeffs, responses)
+        sse_expected = np.sum((responses - var_basis @ matrix_coeffs) ** 2)
+
+        self.assertTrue(
+            np.isclose(sse_calc, sse_expected, rtol=1e-12, atol=1e-12).all(),
+            msg='calc_error_sum_of_sq suffered catastrophic cancellation.'
+        )
+
+    def test_calc_PRESS_res_matches_naive_loo(self):
+        """Verify hat-matrix PRESS matches leave-one-out refits."""
+        rng = np.random.default_rng(42)
+        var_basis = np.column_stack([np.ones(40), rng.normal(size=(40, 4))])
+        responses = var_basis @ np.array([2.0, -1.0, 0.5, 1.5, -0.3]) + rng.normal(scale=0.2, size=40)
+
+        press_fast = calc_PRESS_res(var_basis, responses)
+        press_loo = 0.0
+        for idx in range(var_basis.shape[0]):
+            temp_basis = np.delete(var_basis, idx, axis=0)
+            temp_resps = np.delete(responses, idx)
+            coeffs = solve_coeffs(temp_basis, temp_resps)
+            press_loo += (responses[idx] - var_basis[idx] @ coeffs) ** 2
+
+        self.assertAlmostEqual(float(press_fast[0]), float(press_loo), places=9)
+
 if __name__ == '__main__':
 
     np.random.seed(33)
