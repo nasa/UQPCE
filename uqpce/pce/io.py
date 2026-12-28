@@ -2,7 +2,7 @@ from builtins import setattr, getattr, FileNotFoundError
 import os
 
 import numpy as np
-from yaml import Loader
+from yaml import SafeLoader
 import yaml
 
 try:
@@ -153,7 +153,7 @@ def read_input_file(input_file):
     with open(input_file, 'r') as fi:
         dat = fi.read()
 
-    var_dict = dict(yaml.load(dat, Loader=Loader))
+    var_dict = dict(yaml.load(dat, Loader=SafeLoader))
 
     try:  # check for the Settings dictionary
         settings = var_dict.pop('Settings')

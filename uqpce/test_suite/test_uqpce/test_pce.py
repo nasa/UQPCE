@@ -1,8 +1,12 @@
+import os
+import tempfile
 import unittest
 
 import numpy as np
+from yaml import YAMLError
 
 from uqpce import PCE
+from uqpce.pce.io import read_input_file
 from uqpce.pce.variables.continuous import (
     ContinuousVariable,
     NormalVariable,
@@ -185,6 +189,21 @@ class TestPCE(unittest.TestCase):
             cih > 188 and cih < 190,
             msg='PCE resample_surrogate is not correct'
         )
+
+    def test_read_input_file_does_not_run_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            marker = os.path.join(folder, 'marker')
+            input_file = os.path.join(folder, 'input.yaml')
+            with open(input_file, 'w') as fi:
+                fi.write(
+                    'Variable 0:\n  distribution: normal\n'
+                    f'  mean: !!python/object/apply:os.mkdir ["{marker}"]\n'
+                )
+
+            with self.assertRaises(YAMLError):
+                read_input_file(input_file)
+            self.assertFalse(os.path.exists(marker))
+
 
 if __name__ == '__main__':
 
